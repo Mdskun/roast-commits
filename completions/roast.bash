@@ -11,4 +11,4 @@ _roast_completions() {
     COMPREPLY=($(compgen -W "$cmds" -- "$cur"))
   fi
 }
-complete -F _roast_completions roast roast-commits
+complete -F _roast_completions roast

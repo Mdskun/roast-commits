@@ -24,22 +24,22 @@ A step-by-step guide to installing, configuring, and using `roast-commits` on a 
 You built this RPM earlier:
 
 ```bash
-~/rpmbuild/RPMS/noarch/roast-commits-0.2.0-1.fc43.noarch.rpm
+~/rpmbuild/RPMS/noarch/roast-commits-0.2.0-2.fc43.noarch.rpm
 ```
 
 Install (or upgrade) it:
 
 ```bash
-sudo dnf install ~/rpmbuild/RPMS/noarch/roast-commits-0.2.0-1.fc43.noarch.rpm
+sudo dnf install ~/rpmbuild/RPMS/noarch/roast-commits-0.2.0-2.fc43.noarch.rpm
 # or, if already installed:
-sudo dnf upgrade ~/rpmbuild/RPMS/noarch/roast-commits-0.2.0-1.fc43.noarch.rpm
+sudo dnf upgrade ~/rpmbuild/RPMS/noarch/roast-commits-0.2.0-2.fc43.noarch.rpm
 ```
 
 This installs:
 
 | Path | Contents |
 | --- | --- |
-| `/usr/bin/roast`, `/usr/bin/roast-commits` | CLI entry points |
+| `/usr/bin/roast` | CLI entry point |
 | `/usr/lib/roast-commits/` | ESM source, `package.json`, completions |
 | `/usr/share/bash-completion/completions/roast` | bash completion |
 | `/usr/share/zsh/site-functions/_roast` | zsh completion |

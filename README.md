@@ -237,7 +237,7 @@ sudo dnf install rpm-build nodejs git
 sudo dnf install ~/rpmbuild/RPMS/noarch/roast-commits-*.rpm
 ```
 
-The RPM installs `roast`, `roast-commits`, bash/zsh completions, docs, and the MIT license.
+The RPM installs the `roast` command, bash/zsh completions, docs, and the MIT license.
 
 ### Enable the shell hook
 

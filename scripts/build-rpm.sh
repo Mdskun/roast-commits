@@ -11,7 +11,7 @@ command -v rpmbuild >/dev/null 2>&1 || { echo "rpmbuild not found (install: sudo
 
 mkdir -p "${TOPDIR}"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 tar --transform "s,^,${NAME}-${VERSION}/," -czf "${TARBALL}" \
-  -C "${ROOT}" bin src completions package.json LICENSE CHANGELOG.md README.md packaging/rpm/roast-commits.spec
+  -C "${ROOT}" bin src completions package.json LICENSE CHANGELOG.md README.md USAGE.md packaging/rpm/roast-commits.spec
 cp "${ROOT}/packaging/rpm/roast-commits.spec" "${TOPDIR}/SPECS/"
 
 rpmbuild -ba "${TOPDIR}/SPECS/roast-commits.spec" \

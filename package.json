@@ -4,8 +4,7 @@
   "description": "Zero-dependency CLI that roasts your shell commands and git commits",
   "type": "module",
   "bin": {
-    "roast": "bin/roast.js",
-    "roast-commits": "bin/roast.js"
+    "roast": "bin/roast.js"
   },
   "engines": {
     "node": ">=18"

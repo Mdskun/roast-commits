@@ -1,4 +1,4 @@
-#compdef roast roast-commits
+#compdef roast
 _roast() {
   local -a subcmds
   subcmds=(
@@ -33,4 +33,4 @@ _roast() {
       esac ;;
   esac
 }
-compdef _roast roast roast-commits
+compdef _roast roast

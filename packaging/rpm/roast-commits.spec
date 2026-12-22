@@ -1,6 +1,6 @@
 Name:           roast-commits
 Version:        %{?roast_version}%{!?roast_version:0.2.0}
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Zero-dependency CLI that roasts shell commands and git commits
 
 License:        MIT
@@ -35,20 +35,22 @@ case "%{_libdir}" in
   *) LIB_REL="%{_libdir}/%{name}/bin/roast.js" ;;
 esac
 ln -s "$LIB_REL" %{buildroot}%{_bindir}/roast
-ln -s "$LIB_REL" %{buildroot}%{_bindir}/roast-commits
 cp completions/roast.bash %{buildroot}%{_datadir}/bash-completion/completions/roast
 cp completions/_roast %{buildroot}%{_datadir}/zsh/site-functions/_roast
 
 %files
 %license LICENSE
-%doc README.md CHANGELOG.md
+%doc README.md USAGE.md CHANGELOG.md
 %{_libdir}/%{name}
 %{_bindir}/roast
-%{_bindir}/roast-commits
 %{_datadir}/bash-completion/completions/roast
 %{_datadir}/zsh/site-functions/_roast
 
 %changelog
+* Tue Dec 22 2026 Manthan D Soni <manthandsoni@gmail.com> - 0.2.0-2
+- Ship only the `roast` executable (removed the `roast-commits` alias)
+- Include USAGE.md in package docs
+
 * Tue Dec 22 2026 Manthan D Soni <manthandsoni@gmail.com> - 0.2.0-1
 - Generalized into a command roasting utility with bash/zsh hooks and completions
 - Move git roasting under `roast git history` / `roast git live`
