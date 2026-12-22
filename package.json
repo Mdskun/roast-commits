@@ -1,7 +1,7 @@
 {
   "name": "roast-commits",
-  "version": "0.1.0",
-  "description": "CLI that roasts your git commits, live or from history",
+  "version": "0.2.0",
+  "description": "Zero-dependency CLI that roasts your shell commands and git commits",
   "type": "module",
   "bin": {
     "roast": "bin/roast.js",
@@ -10,10 +10,28 @@
   "engines": {
     "node": ">=18"
   },
+  "scripts": {
+    "test": "node --test",
+    "lint": "node scripts/check-syntax.js",
+    "rpm": "./scripts/build-rpm.sh"
+  },
   "files": [
     "bin",
-    "src"
+    "src",
+    "completions",
+    "LICENSE",
+    "CHANGELOG.md",
+    "README.md"
   ],
-  "keywords": ["git", "cli", "roast", "commits", "llm"],
-  "license": "MIT"
+  "keywords": ["git", "cli", "roast", "commits", "shell", "llm", "devops", "humor"],
+  "author": "Manthan D Soni <manthandsoni@gmail.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mdskun/roast-commits.git"
+  },
+  "homepage": "https://github.com/Mdskun/roast-commits#readme",
+  "bugs": {
+    "url": "https://github.com/Mdskun/roast-commits/issues"
+  }
 }

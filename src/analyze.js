@@ -21,7 +21,7 @@ const PANIC_RE = /\b(oops|whoops|typo|forgot|again|actually|finally|hopefully|pl
 const FINAL_RE = /final.*(final|v\d|real|last|\d)|\b(really|actually) (fix|final)/i;
 const CONVENTIONAL_RE = /^(feat|fix|docs|chore|refactor|test|style|perf|build|ci|revert)(\(.+\))?!?:/i;
 
-export const churn = (c) => c.insertions + c.deletions;
+export const churn = (c) => (Number(c.insertions) || 0) + (Number(c.deletions) || 0);
 
 export function analyzeCommit(c) {
   const s = c.subject.trim();
@@ -39,8 +39,9 @@ export function analyzeCommit(c) {
   if (FINAL_RE.test(s)) flags.push('final');
   if (!lazy && /\bwip\b/i.test(s)) flags.push('wip');
 
-  const hour = c.date.getHours();
-  const day = c.date.getDay();
+  const validDate = c.date instanceof Date && !Number.isNaN(c.date.getTime());
+  const hour = validDate ? c.date.getHours() : 12;
+  const day = validDate ? c.date.getDay() : 2;
   if (hour < 5) flags.push('night');
   if (day === 0 || day === 6) flags.push('weekend');
 
@@ -69,7 +70,7 @@ export function analyzeHistory(commits) {
     .sort((a, b) => b.count - a.count);
   const dupExtra = duplicates.reduce((n, d) => n + d.count - 1, 0);
 
-  const chrono = [...per].sort((a, b) => a.commit.date - b.commit.date);
+  const chrono = [...per].sort((a, b) => (a.commit.date?.getTime() || 0) - (b.commit.date?.getTime() || 0));
   let rapid = 0;
   let streak = 0;
   let lazyStreak = 0;
@@ -82,7 +83,9 @@ export function analyzeHistory(commits) {
   });
 
   const hours = new Array(24).fill(0);
-  for (const c of commits) hours[c.date.getHours()] += 1;
+  for (const c of commits) {
+    if (c.date instanceof Date && !Number.isNaN(c.date.getTime())) hours[c.date.getHours()] += 1;
+  }
   const busiestHour = hours.indexOf(Math.max(...hours));
 
   const avgLen = Math.round(commits.reduce((n, c) => n + c.subject.length, 0) / Math.max(total, 1));

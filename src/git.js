@@ -85,14 +85,15 @@ export function getCommits({ cwd, count = 20, author, since, until, rev, noMerge
         if (m[2] !== '-') deletions += Number(m[2]);
       }
       const h = hash.trim();
+      const parsed = new Date(iso);
       return {
         hash: h,
         short: h.slice(0, 7),
         author: authorName,
         email,
-        date: new Date(iso),
-        subject: (subject || '').trim(),
-        body: body.trim(),
+        date: Number.isNaN(parsed.getTime()) ? new Date(0) : parsed,
+        subject: (subject || '').replace(/[\x00-\x1f\x7f]/g, ' ').trim(),
+        body: body.replace(/[\x00-\x1f\x7f]/g, ' ').trim(),
         files,
         insertions,
         deletions,

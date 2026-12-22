@@ -1,41 +1,98 @@
 # roast-commits
 
-A CLI that roasts your git commits. Two modes:
+A zero-dependency Node.js CLI that roasts your shell commands and git commits.
 
-- **history**: analyzes your recent commits locally, then sends the stats to an LLM for a roast
-- **live**: a watcher (foreground or background) that roasts every new commit as you make it
+- **Command roasting** — roast any command on demand, run-then-roast, or hook bash/zsh to get a roast after every command finishes (with exit-status context).
+- **Git roasting** — local heuristics + LLM roasts for commit history and a live watcher for new commits.
+- **Resilient** — multi-provider LLM fallback (Anthropic, OpenAI, Gemini), retries on rate limits, and offline local roasts when no key is available.
 
-Zero dependencies. Needs Node 18+ and git.
+Requires Node.js 18+ and git (for git modes). No npm dependencies.
 
 ## Install
 
+**From source (npm link)**
+
 ```bash
+git clone https://github.com/Mdskun/roast-commits.git
 cd roast-commits
-npm link          # makes the `roast` command available globally
+npm link          # makes `roast` available globally
 ```
 
-## Set up an API key
-
-Bring your own key. Supported providers: `anthropic`, `openai`, `gemini`.
+**RPM (Fedora / RHEL)**
 
 ```bash
-roast config set-key anthropic     # prompts for the key (hidden input)
-roast config set provider anthropic
-roast config show                  # keys are masked
+sudo dnf install rpm-build nodejs git
+./scripts/build-rpm.sh
+sudo dnf install ~/rpmbuild/RPMS/noarch/roast-commits-*.rpm
 ```
 
-Keys can also come from `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` (env vars win over the config file).
-With several keys set, the preferred provider is tried first and the others are fallbacks. With no working key, roasts fall back to local heuristics.
+The RPM also installs bash and zsh completions.
 
-Config lives in `~/.config/roast-commits/config.json` (permissions 600). Override the folder with `ROAST_HOME`.
-
-## History mode
+## Quick start
 
 ```bash
-roast history                          # last 20 commits
-roast history -n 50 --author me
-roast history --since "1 week ago" -i savage
-roast history --no-ai                  # local heuristics only, no API call
+roast sudo rm -rf /                 # roast a command (does not run it)
+roast run -- npm test               # run a command, then roast it after its output
+roast init bash >> ~/.bashrc        # or: roast init zsh >> ~/.zshrc
+roast git history                   # roast your recent git commits
+roast config set-key anthropic      # optional: enable LLM roasts
+```
+
+## Command roasting
+
+```bash
+roast <command...>                  # roast without executing
+roast this <command...>             # explicit form
+roast run [--] <command...>         # execute, then roast; propagates exit code
+```
+
+Options before the command (`-i`, `--no-ai`, `-p`, `-m`) apply to `roast`; flags belonging to the target command (`-rf`, `-g`, `--force`) are left untouched.
+
+Example:
+
+```
+$ roast --no-ai git push --force origin main
+🔥 git push --force origin main
+  I see "git push --force origin main". I also see consequences. Force push? May
+  the reflog have mercy on your team.
+  — local heuristics (--no-ai)
+```
+
+### Shell hook (roast after every command)
+
+```bash
+roast init bash >> ~/.bashrc
+roast init zsh  >> ~/.zshrc
+```
+
+The roast prints **after** the command finishes, including its exit status. It uses `--no-ai` local roasts so it stays fast and makes no API calls.
+
+Environment controls: `ROAST_SILENT=1` pauses the hook, `ROAST_ACTIVE` prevents nested roasts, `ROAST_BIN` overrides the executable path, and `ROAST_NO_AI=1` disables LLM calls globally.
+
+```
+$ echo hello
+hello
+🔥 'echo hello'
+  "echo hello"? Bold move. Confidence is high, competence is loading.
+  — local heuristics (--no-ai)
+$ false
+🔥 false exit 1
+  "false". Somewhere, a senior engineer just felt a disturbance. And it exited 1.
+  A resounding success, if you lower the bar far enough.
+  — local heuristics (--no-ai)
+```
+
+## Git roasting
+
+All git-specific roasting lives under `roast git` (legacy `roast history` / `roast live` aliases still work).
+
+### History mode
+
+```bash
+roast git history                          # last 20 commits
+roast git history -n 50 --author me
+roast git history --since "1 week ago" -i savage
+roast git history --no-ai                  # local heuristics only, no API call
 ```
 
 | Option | Meaning |
@@ -48,17 +105,70 @@ roast history --no-ai                  # local heuristics only, no API call
 | `-r, --repo` | repo path (default: current directory) |
 | `--no-ai` | skip the LLM |
 
-## Live mode
+**History mode with an LLM** (text differs every run):
+
+```
+$ roast git history
+
+🔥 roast-commits · history mode
+
+commits analyzed 8    shame score ██████░░░░ 6/10
+weekend: 5 · giant diff: 3 · giant diff, tiny message: 2
+worst offender b246e96 "Update full file" (weekend, giant diff, tiny message)
+
+  Ah, the classic weekend warrior. Five commits on a Saturday or Sunday, because
+  who needs work-life balance when you have a git repo? ...
+
+  Verdict: This looks less like a git history and more like a series of
+  controlled explosions.
+
+  — gemini · gemini-2.5-flash
+```
+
+If the AI request fails (no key, rate limit, overloaded model), a warning is printed and the local heuristic roast is used instead, so the command never just errors out.
+
+### Live mode (git watcher)
 
 ```bash
-roast live                # foreground, Ctrl+C to quit
-roast live start          # background process, desktop notifications + log file
-roast live status
-roast live logs -f        # follow the log
-roast live stop
+roast git live                # foreground, Ctrl+C to quit
+roast git live start          # background process, desktop notifications + log file
+roast git live status
+roast git live logs -f        # follow the log
+roast git live stop
 ```
 
 Only real commits trigger a roast (checkouts, pulls, resets and rebases are ignored). Each repo gets its own background watcher. Use `--no-notify` to disable notifications.
+
+```
+$ roast git live start
+Started background watcher (pid 9740) for /path/to/repo
+log: ~/.config/roast-commits/live/091a1a34ce.log
+$ git commit --allow-empty -m "fix again"
+$ roast git live logs
+[2:55:30 PM] 8d7ba3e "fix again"
+  "fix again," 8d7ba3e, with 0 files changed is a masterpiece of unhelpful.
+  — gemini · gemini-2.5-flash
+```
+
+### What gets analyzed locally
+
+Lazy messages (`fix`, `wip`, `asdf`), tiny messages, ALL CAPS, `!!!`, profanity, panic words (`oops`, `typo`, `again`), "final" commits, late-night (0-5am) and weekend commits, giant diffs (especially with tiny messages), duplicate messages, rapid-fire commits, and lazy-message streaks. These produce a shame score out of 10; the stats plus flagged commits are sent to the LLM when enabled.
+
+## Configuration
+
+Bring your own key. Supported providers: `anthropic`, `openai`, `gemini`.
+
+```bash
+roast config set-key anthropic     # prompts for the key (hidden input)
+roast config set provider anthropic
+roast config set intensity savage
+roast config show                  # keys are masked
+roast config path
+```
+
+Keys can also come from `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` (env vars win over the config file). With several keys set, the preferred provider is tried first and the others act as fallbacks.
+
+Config lives in `~/.config/roast-commits/config.json` (permissions `600`); `%APPDATA%\roast-commits` on Windows. Override the folder with `ROAST_HOME`.
 
 ## Platform support
 
@@ -68,130 +178,54 @@ Only real commits trigger a roast (checkouts, pulls, resets and rebases are igno
 | macOS | untested | built in, via `osascript` |
 | Windows 10/11 | untested | built in, via PowerShell toast |
 
-Everything else uses only Node 18+ built-ins and git, so it is not platform specific. Notifications are optional: the roasts always go to `roast live logs`, and `--no-notify` turns the popups off.
-
-Config location: `~/.config/roast-commits` (Linux/macOS), `%APPDATA%\roast-commits` (Windows). Override it with `ROAST_HOME`.
-
-## What gets analyzed locally
-
-Lazy messages (`fix`, `wip`, `asdf`), tiny messages, ALL CAPS, `!!!`, profanity, panic words (`oops`, `typo`, `again`), "final" commits, late-night (0 to 5am) and weekend commits, giant diffs (especially with tiny messages), duplicate messages, rapid-fire commits, and lazy-message streaks. These produce a shame score out of 10, and the stats plus flagged commits are sent to the LLM.
-
-## Example output
-
-Real runs. The LLM text is different every time.
-
-**History mode with an LLM**
-
-```
-$ roast history
-
-🔥 roast-commits · history mode
-
-commits analyzed 8    shame score ██████░░░░ 6/10
-weekend: 5 · giant diff: 3 · giant diff, tiny message: 2
-worst offender b246e96 "Update full file" (weekend, giant diff, tiny message)
-
-  Ah, the classic weekend warrior. Five commits on a Saturday or Sunday, because
-  who needs work-life balance when you have a git repo? And the best part? Three
-  of those are "giant" commits. You're not committing code, you're performing a
-  full organ transplant.
-
-  Let's talk about b246e96, "Update full file." Just "Update full file." With
-  1382 additions and 922 deletions. You might as well have said "Touched
-  everything, broke some stuff, maybe fixed other stuff, good luck."
-
-  Then we have c1ad9ec, "Final website updated." "Final." Always "final." It's
-  like calling a toddler "sleep-trained." "Final" is just a suggestion,
-  apparently.
-
-  Verdict: This looks less like a git history and more like a series of
-  controlled explosions.
-
-  — gemini · gemini-2.5-flash
-```
-
-**Local fallback (`--no-ai`, or when the API call fails)**
-
-If the AI request fails (no key, rate limit, overloaded model), you get a warning and a roast from the local heuristics, so the command never just errors out.
-
-```
-$ roast history -n 20 -i savage
-
-🔥 roast-commits · history mode
-
-commits analyzed 8    shame score ██████░░░░ 6/10
-weekend: 5 · giant diff: 3 · giant diff, tiny message: 2
-worst offender b246e96 "Update full file" (weekend, giant diff, tiny message)
-
-! AI request failed: gemini: HTTP 503: This model is currently experiencing high demand. ...
-
-  b246e96: 1 files, 2304 lines changed, and the message is "Update full file".
-  Incredible restraint in documentation.
-  cb19122: 1 files, 904 lines changed, and the message is "Create index.html".
-  Incredible restraint in documentation.
-  c1ad9ec: "Final website updated" touches 1 files. That's not a commit, that's
-  a migration.
-  5041ad8: 1 files and 4185 changed lines in one commit. Reviewers fear you.
-  5 weekend commits. Your calendar called, it wants a day off.
-  Verdict: this history needs an intervention and probably a style guide.
-
-  — local heuristics (AI unavailable)
-```
-
-**Live mode (background watcher)**
-
-```
-$ roast live start
-Started background watcher (pid 9740) for /home/hp/Data/projects/roast-commits
-log: /home/hp/.config/roast-commits/live/091a1a34ce.log
-$ git commit --allow-empty -m "fix again"
-$ roast live logs
-[2:55:28 PM] watching /home/hp/Data/projects/roast-commits
-[2:55:30 PM] 8d7ba3e "fix again"
-  "fix again," 8d7ba3e, with 0 files changed is a masterpiece of unhelpful. Two
-  "fix" commits in a row, within a minute, for nothing. Clearly a sign of
-  unparalleled confidence in the previous "fix."
-  — gemini · gemini-2.5-flash
-```
-
-The roast lands in the log about 2 seconds after the commit, and you also get a desktop notification (Linux needs `notify-send`). Commits made while the watcher is stopped are not roasted later; use `roast history` for those.
-
-**Not in a git repo**
-
-```
-$ roast history -n 5 -i savage
-✖ Not inside a git repository (use --repo <path>).
-```
+Notifications are optional: live roasts always go to `roast git live logs`, and `--no-notify` turns popups off.
 
 ## Troubleshooting
 
-- **`HTTP 404 ... model is no longer available`**: the provider retired that model. Pick a current one with `roast config set model <provider> <model-id>`. The default for Gemini is `gemini-2.5-flash`.
-- **`HTTP 503` / `429`**: the provider is overloaded or rate limiting you. Requests are retried twice automatically, then it falls back to the local roast. Run it again a bit later.
-- **`Not inside a git repository`**: `cd` into a repo or pass `--repo <path>`. A folder that merely contains repos does not count.
+- **`HTTP 404 ... model is no longer available`**: the provider retired that model. Set a current one with `roast config set model <provider> <model-id>`.
+- **`HTTP 503` / `429`**: rate limit or overload. Requests are retried twice automatically, then fall back to the local roast.
+- **`Not inside a git repository`**: `cd` into a repo or pass `-r/--repo <path>`.
+- **Shell hook not firing**: make sure `roast` is on `PATH` (or set `ROAST_BIN`), and that `~/.bashrc` / `~/.zshrc` sources the hook.
 
 ## Development
 
-There is no build step. The code is plain ESM JavaScript, and `npm link` symlinks this folder, so edits apply the next time you run `roast`.
-
-The one exception is the background watcher. It keeps the old code in memory, so restart it after changes:
+No build step — plain ESM JavaScript. `npm link` symlinks this folder, so edits apply on the next `roast` invocation.
 
 ```bash
-roast live stop && roast live start
+npm test          # unit + CLI integration tests (node:test, zero deps)
+npm run lint      # syntax check across all JS files
+npm run rpm       # build RPM package
+```
+
+The background watcher keeps code in memory, so restart it after changes:
+
+```bash
+roast git live stop && roast git live start
 ```
 
 Project layout:
 
 ```
-bin/roast.js      entry point
-src/cli.js        argument parsing and commands
-src/git.js        reads commits and stats from git
-src/analyze.js    local heuristics and shame score
-src/roast.js      prompt building
-src/llm.js        anthropic / openai / gemini adapters with fallback
-src/local.js      offline roast templates
-src/live.js       watcher, background process, notifications
-src/config.js     keys and settings
-src/print.js      terminal output
+bin/roast.js              entry point
+src/cli.js                command router and help
+src/args.js               option parser and shell quoting
+src/opts.js               shared option validation
+src/commands/git.js       git history and live watcher commands
+src/commands/roast.js     command roasting and run-then-roast
+src/commands/config.js    key/settings management
+src/commands/init.js      bash/zsh shell hooks
+src/git.js                reads commits and stats from git
+src/analyze.js            local heuristics and shame score
+src/roast.js              prompt building
+src/llm.js                anthropic / openai / gemini adapters with fallback
+src/local.js              offline roast templates
+src/live.js               watcher, background process, notifications
+src/config.js             keys and settings
+src/print.js              terminal output
+completions/              bash and zsh completions
+packaging/rpm/            RPM spec
+scripts/                  build and lint scripts
+test/                     unit and integration tests
 ```
 
 If you move or rename the project folder, run `npm link` again.
@@ -200,7 +234,7 @@ If you move or rename the project folder, run `npm link` again.
 
 ```bash
 # 1. stop background watchers (run inside each repo you started one in)
-roast live stop
+roast git live stop
 
 # 2. remove the global command
 npm unlink -g roast-commits
@@ -211,10 +245,8 @@ rm -rf ~/.config/roast-commits
 
 On Windows the settings folder is `%APPDATA%\roast-commits`; delete it with `rmdir /s /q "%APPDATA%\roast-commits"`.
 
-If a watcher is left running after step 2 (for example you forgot a repo), on Linux/macOS kill it with the command below. On Windows, end the `node.exe` process in Task Manager, or run `roast live stop` from that repo while the package is still installed.
+If a watcher is left running after step 2, on Linux/macOS kill it with `pkill -f "roast.js git live --daemon"`. On Windows, end the `node.exe` process in Task Manager, or run `roast git live stop` from that repo while the package is still installed.
 
-```bash
-pkill -f "roast.js live --daemon"
-```
+## License
 
-Then delete the project folder if you no longer want the source.
+MIT — see [LICENSE](LICENSE).

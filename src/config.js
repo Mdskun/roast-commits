@@ -26,7 +26,15 @@ const DEFAULTS = { provider: null, intensity: 'medium', models: {}, keys: {} };
 export function load() {
   try {
     const raw = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-    return { ...DEFAULTS, ...raw, models: raw.models || {}, keys: raw.keys || {} };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('invalid config');
+    return {
+      ...DEFAULTS,
+      ...raw,
+      provider: PROVIDERS.includes(raw.provider) ? raw.provider : null,
+      intensity: INTENSITIES.includes(raw.intensity) ? raw.intensity : 'medium',
+      models: raw.models && typeof raw.models === 'object' && !Array.isArray(raw.models) ? raw.models : {},
+      keys: raw.keys && typeof raw.keys === 'object' && !Array.isArray(raw.keys) ? raw.keys : {},
+    };
   } catch {
     return { ...DEFAULTS, models: {}, keys: {} };
   }
@@ -34,14 +42,24 @@ export function load() {
 
 export function save(cfg) {
   fs.mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(FILE, JSON.stringify(cfg, null, 2), { mode: 0o600 });
+  fs.chmodSync(CONFIG_DIR, 0o700);
+  const tmp = `${FILE}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(cfg, null, 2), { mode: 0o600 });
+    fs.chmodSync(tmp, 0o600);
+    fs.renameSync(tmp, FILE);
+  } catch (err) {
+    try {
+      fs.unlinkSync(tmp);
+    } catch {}
+    throw err;
+  }
 }
 
 export function configPath() {
   return FILE;
 }
 
-// Environment variables win over the config file.
 export function getKey(provider, cfg = load()) {
   return process.env[ENV_KEYS[provider]] || cfg.keys?.[provider] || null;
 }
@@ -50,7 +68,6 @@ export function configuredProviders(cfg = load()) {
   return PROVIDERS.filter((p) => getKey(p, cfg));
 }
 
-// Preferred provider first, then every other provider that has a key (used as fallbacks).
 export function providerChain(cfg = load()) {
   const available = configuredProviders(cfg);
   if (!available.length) return [];
@@ -60,6 +77,6 @@ export function providerChain(cfg = load()) {
 
 export function maskKey(key) {
   if (!key) return '(not set)';
-  if (key.length <= 10) return '*'.repeat(key.length);
-  return `${key.slice(0, 5)}…${key.slice(-4)}`;
+  if (key.length <= 12) return '*'.repeat(key.length);
+  return `${key.slice(0, 4)}…${key.slice(-3)}`;
 }

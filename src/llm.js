@@ -1,7 +1,7 @@
 import { load, getKey, providerChain } from './config.js';
 
 export const DEFAULT_MODELS = {
-  anthropic: 'claude-haiku-5-5',
+  anthropic: 'claude-haiku-4-5',
   openai: 'gpt-4o-mini',
   gemini: 'gemini-2.5-flash',
 };
@@ -19,23 +19,36 @@ function brief(text) {
   }
 }
 
-// POST with up to 2 retries on rate limits / overload (429, 5xx).
+const NETWORK_RETRYABLE = /ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|UND_ERR_|fetch failed|timeout/i;
+
 async function post(url, headers, body) {
-  for (let attempt = 0; ; attempt++) {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', ...headers },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(60_000),
-    });
-    const text = await res.text();
-    if (res.ok) return JSON.parse(text);
-    if (attempt < 2 && RETRYABLE.has(res.status)) {
-      await sleep(1500 * (attempt + 1));
-      continue;
+  let lastErr;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...headers },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(60_000),
+      });
+      const text = await res.text();
+      if (res.ok) return JSON.parse(text);
+      if (attempt < 2 && RETRYABLE.has(res.status)) {
+        await sleep(1500 * (attempt + 1));
+        continue;
+      }
+      throw new Error(`HTTP ${res.status}: ${brief(text)}`);
+    } catch (e) {
+      lastErr = e;
+      if (/^HTTP \d+:/.test(e.message) || attempt === 2) throw e;
+      if (NETWORK_RETRYABLE.test(e.message)) {
+        await sleep(1500 * (attempt + 1));
+        continue;
+      }
+      throw e;
     }
-    throw new Error(`HTTP ${res.status}: ${brief(text)}`);
   }
+  throw lastErr;
 }
 
 const adapters = {

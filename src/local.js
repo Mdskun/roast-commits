@@ -1,8 +1,39 @@
 import { churn } from './analyze.js';
+import { clean } from './print.js';
 
-const trunc = (s, n = 60) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+const trunc = (s, n = 60) => {
+  const t = clean(s).replace(/\r?\n/g, ' ');
+  return t.length > n ? `${t.slice(0, n - 1)}…` : t;
+};
 const hashStr = (s) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7);
 const pick = (arr, seed) => arr[Math.abs(seed) % arr.length];
+
+const CMD = [
+  (c) => `"${trunc(c, 70)}"? Bold move. Confidence is high, competence is loading.`,
+  (c) => `You really typed "${trunc(c, 70)}" and hit enter like that was a plan.`,
+  (c) => `"${trunc(c, 70)}" — a command with main-character energy and side-character judgment.`,
+  (c) => `Running "${trunc(c, 70)}" is one way to make future-you earn their salary.`,
+  (c) => `"${trunc(c, 70)}". Somewhere, a senior engineer just felt a disturbance.`,
+  (c) => `I see "${trunc(c, 70)}". I also see consequences.`,
+  (c) => `"${trunc(c, 70)}" — technically a command, spiritually a gamble.`,
+  (c) => `You chose "${trunc(c, 70)}". The terminal chose violence back.`,
+];
+
+export function localCommandRoast(command, exitCode) {
+  const c = clean(command).trim() || 'nothing';
+  const extra =
+    /\brm\s+-rf\b/.test(c) ? ' Living dangerously with rm -rf. Backups are a myth, right?' :
+    /\bgit\s+push\b.*(-f|--force)/.test(c) ? ' Force push? May the reflog have mercy on your team.' :
+    /\bsudo\b/.test(c) ? ' Slapping sudo on it does not make it a strategy.' :
+    /\bchmod\s+777\b/.test(c) ? ' chmod 777: when security is more of a vibe than a requirement.' :
+    /\b(curl|wget)\b.*\|\s*(sh|bash)\b/.test(c) ? ' Piping the internet into a shell. What could possibly go wrong?' :
+    /--no-verify/.test(c) ? ' --no-verify: because rules are for other people.' :
+    '';
+  const failed = Number.isInteger(exitCode) && exitCode !== 0
+    ? ` And it exited ${exitCode}. A resounding success, if you lower the bar far enough.`
+    : '';
+  return pick(CMD, hashStr(c))(c) + extra + failed;
+}
 
 const T = {
   lazy: [
@@ -77,7 +108,7 @@ export function localCommitRoast(commit, flags) {
   const lines = [...flags]
     .sort((a, b) => weight(b) - weight(a))
     .slice(0, 2)
-    .map((f) => pick(T[f], hashStr(commit.hash + f))(commit));
+    .map((f) => pick(T[f] || T.short, hashStr(commit.hash + f))(commit));
   return lines.join(' ');
 }
 
@@ -90,7 +121,7 @@ export function localHistoryRoast(a) {
     .slice(0, 4);
   for (const p of offenders) {
     const f = bestFlag(p);
-    lines.push(`${p.commit.short}: ${pick(T[f], hashStr(p.commit.hash))(p.commit)}`);
+    lines.push(`${p.commit.short}: ${pick(T[f] || T.short, hashStr(p.commit.hash))(p.commit)}`);
   }
 
   if (a.counts.night >= 2) lines.push(`${a.counts.night} commits between midnight and 5am. Sleep is a feature worth shipping too.`);
