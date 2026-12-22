@@ -77,6 +77,43 @@ roast --version
 
 > You can also run without installing at all: `node /path/to/roast-commits/bin/roast.js --no-ai this "echo hi"`.
 
+### Only one command is installed: `roast`
+
+`roast-commits` is the **package** name, but the only executable shipped since `0.2.0-2` is `roast`. Older builds (`0.2.0-1`) also installed a `roast-commits` alias, so seeing both commands usually means an older RPM or leftover symlinks.
+
+Check your install:
+
+```bash
+rpm -q roast-commits          # should be 0.2.0-2.fc43 or newer
+which -a roast roast-commits  # should show only /usr/bin/roast
+rpm -V roast-commits          # empty output = all packaged files intact
+```
+
+### Cleaning up old installs & duplicate commands
+
+If `which -a` shows `/usr/bin/roast-commits`, `/usr/sbin/roast`, or `/usr/sbin/roast-commits`, upgrade and remove the leftovers:
+
+```bash
+sudo dnf upgrade ~/rpmbuild/RPMS/noarch/roast-commits-0.2.0-2.fc43.noarch.rpm
+sudo rm -f /usr/bin/roast-commits /usr/sbin/roast /usr/sbin/roast-commits
+hash -r                      # bash; use `rehash` in zsh, or open a new terminal
+```
+
+If you moved or renamed the repo folder after using `npm link`, `~/.npm-global/bin/roast` becomes a dangling symlink to the old folder. Remove it:
+
+```bash
+npm unlink -g roast-commits
+rm -f ~/.npm-global/bin/roast ~/.npm-global/bin/roast-commits
+```
+
+> **Never** use `sudo rm -f /usr/bin/roast*` — that also deletes `/usr/bin/roast` itself. If it was removed accidentally, `rpm -V roast-commits` reports `missing /usr/bin/roast`; restore it with:
+>
+> ```bash
+> sudo dnf reinstall ~/rpmbuild/RPMS/noarch/roast-commits-0.2.0-2.fc43.noarch.rpm
+> # or directly:
+> sudo ln -s ../lib/roast-commits/bin/roast.js /usr/bin/roast
+> ```
+
 ---
 
 ## 2. First 60 seconds
@@ -301,7 +338,10 @@ Try `roast <Tab>` or `roast git <Tab>`.
 
 | Symptom | Fix |
 | --- | --- |
-| `bash: roast: command not found` | Install the RPM (`sudo dnf install ...`) or run `npm link` inside the repo. Check `which roast`. |
+| `bash: roast: command not found` | Install the RPM (`sudo dnf install ...`) or run `npm link` inside the repo. Check `which roast`; if the package is installed, run `rpm -V roast-commits` to see if `/usr/bin/roast` is missing. |
+| Tab completion offers both `roast` and `roast-commits` | An old `0.2.0-1` RPM or stale `/usr/sbin` symlinks remain. Upgrade to `0.2.0-2` and run the cleanup in [Only one command is installed](#only-one-command-is-installed-roast), then `hash -r` / `rehash` or open a new terminal. |
+| `roast` and `roast-commits` both in `which -a` | See [Cleaning up old installs & duplicate commands](#cleaning-up-old-installs--duplicate-commands). Only `/usr/bin/roast` should remain. |
+| `missing /usr/bin/roast` from `rpm -V roast-commits` | The symlink was deleted (often by `rm -f /usr/bin/roast*`). Restore with `sudo dnf reinstall ~/rpmbuild/RPMS/noarch/roast-commits-0.2.0-2.fc43.noarch.rpm` or `sudo ln -s ../lib/roast-commits/bin/roast.js /usr/bin/roast`. |
 | Shell hook not firing | Ensure `roast` is on `PATH` (or set `ROAST_BIN`), `~/.bashrc` / `~/.zshrc` contains the `eval "$(roast init ...)"` line, and `ROAST_SILENT` is unset (`unset ROAST_SILENT`). |
 | Roasts are too noisy | `export ROAST_SILENT=1` pauses the hook; remove the rc line to uninstall it permanently. |
 | `Not inside a git repository` | `cd` into a git repo or pass `-r/--repo <path>`. |
