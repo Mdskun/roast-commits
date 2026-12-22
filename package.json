@@ -21,7 +21,8 @@
     "completions",
     "LICENSE",
     "CHANGELOG.md",
-    "README.md"
+    "README.md",
+    "USAGE.md"
   ],
   "keywords": ["git", "cli", "roast", "commits", "shell", "llm", "devops", "humor"],
   "author": "Manthan D Soni <manthandsoni@gmail.com>",
